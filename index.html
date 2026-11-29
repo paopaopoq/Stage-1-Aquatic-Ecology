@@ -1003,7 +1003,7 @@ const QUIZ_QUESTIONS = [
   },
 ];
 
-const GOOGLE_SHEETS_WEB_APP_URL = '';
+const GOOGLE_SHEETS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzB5mHQb7A9mYqlGxIZxp6AEZre8N2qrWRdRzq42guA60rm0z41KyGRE1U00G2bZEfvqg/exec';
 
 /**
  * 主應用程式：關卡一：水域生態 —— 覺軒花園的微型里海 (Mobile-First SPA)
@@ -1198,17 +1198,27 @@ export default function App() {
       learnerId: playerId || 'GUEST-01',
       quizAccuracy: `${correctCount} / ${QUIZ_QUESTIONS.length} 題`,
       quizScore: quizAccuracyPct,
-      answers: Object.fromEntries(QUIZ_QUESTIONS.map((question) => [
-        question.id,
-        {
-          selected: quizAnswers[question.id] || '',
-          correct: question.answer,
+      quizPassed,
+      answers: Object.fromEntries(QUIZ_QUESTIONS.map((question) => {
+        const selected = question.options.find((option) => option.id === quizAnswers[question.id]);
+        const correct = question.options.find((option) => option.id === question.answer);
+        return [question.id, {
+          question: question.question,
+          selectedOptionId: quizAnswers[question.id] || '',
+          selectedAnswer: selected ? selected.text : '',
+          correctOptionId: question.answer,
+          correctAnswer: correct ? correct.text : '',
           isCorrect: quizAnswers[question.id] === question.answer,
-        },
-      ])),
+        }];
+      })),
       gameScore: finalStats.score,
       waterQuality: `${finalStats.waterQuality}%`,
+      timeLeft: finalStats.timeLeft,
+      naturalEaten: finalStats.naturalEaten,
       junkBlocked: finalStats.junkBlocked,
+      junkEaten: finalStats.junkEaten,
+      maxCombo: finalStats.maxCombo,
+      gameStatus: finalStats.status,
     };
 
     const endpoint = GOOGLE_SHEETS_WEB_APP_URL.trim();
