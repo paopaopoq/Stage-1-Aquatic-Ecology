@@ -888,7 +888,7 @@ const ResultChart = ({ gameStats, quizAccuracyPct }) => {
 };
 
 /**
- * 生態知識圖鑑 5 題選擇題題庫
+ * 生態知識圖鑑 10 題選擇題題庫
  */
 const QUIZ_QUESTIONS = [
   {
@@ -946,7 +946,64 @@ const QUIZ_QUESTIONS = [
     answer: 'B',
     explanation: '「不餵食、不放生（棄養）、保持距離觀察」是守護校園微型里海生態最重要的行動！',
   },
+  {
+    id: 6,
+    question: '6. 池塘中的魚龜為什麼需要足夠的溶氧？',
+    options: [
+      { id: 'A', text: '溶氧能讓池水變成飲用水' },
+      { id: 'B', text: '水生動物需要溶氧呼吸，缺氧可能危及生命' },
+      { id: 'C', text: '溶氧只會讓水面看起來更漂亮' },
+    ],
+    answer: 'B',
+    explanation: '魚類與許多水生生物仰賴水中的溶氧呼吸；污染或藻華可能降低溶氧。',
+  },
+  {
+    id: 7,
+    question: '7. 烏龜在石頭上曬太陽，主要有什麼幫助？',
+    options: [
+      { id: 'A', text: '調節體溫，並幫助合成維生素 D3' },
+      { id: 'B', text: '讓牠可以不必再進食' },
+      { id: 'C', text: '把龜甲變成防水材質' },
+    ],
+    answer: 'A',
+    explanation: '烏龜是外溫動物，日照有助調節體溫，紫外線也能幫助合成維生素 D3。',
+  },
+  {
+    id: 8,
+    question: '8. 家中不再飼養寵物龜時，最適當的處理方式是什麼？',
+    options: [
+      { id: 'A', text: '放到最近的池塘，讓牠回歸自然' },
+      { id: 'B', text: '交由合適的機構或負責任的新飼主安置，絕不野放' },
+      { id: 'C', text: '帶到公園讓遊客自行照顧' },
+    ],
+    answer: 'B',
+    explanation: '寵物龜野放可能成為外來種、傳播疾病或傷害原生生態，應尋求負責任的安置方式。',
+  },
+  {
+    id: 9,
+    question: '9. 池塘中藻類突然大量繁殖，可能與什麼原因有關？',
+    options: [
+      { id: 'A', text: '大量食物殘渣帶入過多氮、磷等營養鹽' },
+      { id: 'B', text: '池邊有人安靜觀察烏龜' },
+      { id: 'C', text: '池水中有幾顆乾淨的石頭' },
+    ],
+    answer: 'A',
+    explanation: '過多的氮、磷等營養鹽會造成優養化，促使藻類大量繁殖並影響水質。',
+  },
+  {
+    id: 10,
+    question: '10. 想觀察池塘的烏龜，哪一種做法最合適？',
+    options: [
+      { id: 'A', text: '敲打石頭，讓烏龜游近一點' },
+      { id: 'B', text: '保持距離安靜觀察，不餵食也不觸碰' },
+      { id: 'C', text: '把烏龜抱起來拍照後再放回去' },
+    ],
+    answer: 'B',
+    explanation: '保持距離、不餵食、不觸碰，能降低干擾並保護野生動物。',
+  },
 ];
+
+const GOOGLE_SHEETS_WEB_APP_URL = '';
 
 /**
  * 主應用程式：關卡一：水域生態 —— 覺軒花園的微型里海 (Mobile-First SPA)
@@ -957,6 +1014,7 @@ export default function App() {
     'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
     'https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js',
     'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js',
+    'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js',
   ]);
 
   const [step, setStep] = useState('home'); // 'home' | 'clue' | 'learn' | 'game' | 'result'
@@ -970,11 +1028,12 @@ export default function App() {
   const videoRef = useRef(null);
   const scanIntervalRef = useRef(null);
 
-  // 教學頁面狀態：3D 模型切換 & 5 題隨堂檢核題
+  // 教學頁面狀態：3D 模型切換 & 10 題測驗
   const [selectedSpecies, setSelectedSpecies] = useState('native'); // 'native' | 'red-eared'
   const [quizAnswers, setQuizAnswers] = useState({});
+  const [quizSubmitted, setQuizSubmitted] = useState(false);
 
-  // 遊戲成績與 Google Sheets 同步狀態
+  // 遊戲成績
   const [gameResult, setGameResult] = useState({
     score: 120,
     waterQuality: 92,
@@ -983,48 +1042,10 @@ export default function App() {
     junkEaten: 0,
     maxCombo: 3,
   });
-  const [syncStatus, setSyncStatus] = useState('idle'); // 'idle' | 'syncing' | 'synced'
-  const [gasUrl, setGasUrl] = useState(() => localStorage.getItem('juexuan_gas_url') || '');
-  const [showGasConfig, setShowGasConfig] = useState(false);
-  const [copiedGasCode, setCopiedGasCode] = useState(false);
 
   const correctCount = QUIZ_QUESTIONS.filter((q) => quizAnswers[q.id] === q.answer).length;
   const quizAccuracyPct = Math.round((correctCount / QUIZ_QUESTIONS.length) * 100);
-  const quizPassed = correctCount >= 4;
-
-  const gasSampleCode = `function doPost(e) {
-  try {
-    var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
-    var raw = (e && e.postData && e.postData.contents) ? e.postData.contents : "{}";
-    var data = JSON.parse(raw);
-    if (sheet.getLastRow() === 0) {
-      sheet.appendRow(["時間戳記", "關卡名稱", "探索者姓名", "學號組別", "測驗答對題數", "遊戲總積分", "最終水質", "攔截污染數"]);
-    }
-    sheet.appendRow([
-      data.timestamp || new Date().toLocaleString("zh-TW"),
-      data.stage || "關卡一：覺軒花園的微型里海",
-      data.learnerName || "測試探索者",
-      data.learnerId || "GUEST-01",
-      data.quizAccuracy || "0 / 5 題",
-      data.gameScore !== undefined ? data.gameScore : 0,
-      data.waterQuality || "100%",
-      data.junkBlocked !== undefined ? data.junkBlocked : 0
-    ]);
-    return ContentService
-      .createTextOutput(JSON.stringify({ status: "ok" }))
-      .setMimeType(ContentService.MimeType.JSON);
-  } catch (err) {
-    return ContentService
-      .createTextOutput(JSON.stringify({ status: "error", message: err.toString() }))
-      .setMimeType(ContentService.MimeType.JSON);
-  }
-}
-
-function doGet(e) {
-  return ContentService
-    .createTextOutput(JSON.stringify({ status: "ready", message: "GAS 紀錄服務運作正常" }))
-    .setMimeType(ContentService.MimeType.JSON);
-}`;
+  const quizPassed = quizSubmitted && correctCount >= 7;
 
   const stepsMeta = [
     { key: 'home', label: 'QR起點' },
@@ -1040,7 +1061,15 @@ function doGet(e) {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const qrParam = params.get('qr');
-    if (qrParam && qrParam.toLowerCase() === 'duck') {
+    const qrCode = params.get('code');
+    const unlockedCode = [qrParam, qrCode].some((value) =>
+      value && (
+        value.toUpperCase() === 'DUCK' ||
+        value.toUpperCase() === 'QR-DUCK-JUEXUAN-01' ||
+        value.toUpperCase() === 'QR-DUCK'
+      )
+    );
+    if (unlockedCode) {
       setDuckFound(true);
       setStep('learn');
     }
@@ -1068,34 +1097,82 @@ function doGet(e) {
           await videoRef.current.play();
         }
 
+        const isDuckQr = (rawValue) => {
+          const raw = (rawValue || '').trim();
+          if (!raw) return false;
+          const upper = raw.toUpperCase();
+          if (
+            upper === 'QR-DUCK-JUEXUAN-01' ||
+            upper === 'QR-DUCK' ||
+            upper.includes('QR-DUCK-JUEXUAN-01') ||
+            upper.includes('QR=DUCK')
+          ) return true;
+
+          try {
+            const url = new URL(raw, window.location.href);
+            return (
+              url.searchParams.get('qr')?.toLowerCase() === 'duck' ||
+              url.searchParams.get('code')?.toUpperCase() === 'QR-DUCK-JUEXUAN-01'
+            );
+          } catch (e) {
+            return false;
+          }
+        };
+
+        let barcodeDetector = null;
         if ('BarcodeDetector' in window) {
-          const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
-          scanIntervalRef.current = setInterval(async () => {
-            if (!videoRef.current || videoRef.current.readyState < 2) return;
+          try {
+            barcodeDetector = new window.BarcodeDetector({ formats: ['qr_code'] });
+          } catch (e) {
+            barcodeDetector = null;
+          }
+        }
+
+        const scanCanvas = document.createElement('canvas');
+        const scanContext = scanCanvas.getContext('2d', { willReadFrequently: true });
+
+        const unlockFromRawValue = (raw) => {
+          if (!isDuckQr(raw)) {
+            setQrScanError('掃描到的不是「覺軒花園守護鴨」的專屬 QR Code 喔！');
+            return false;
+          }
+          setDuckFound(true);
+          setShowQrScanner(false);
+          if (scanIntervalRef.current) clearInterval(scanIntervalRef.current);
+          if (stream) stream.getTracks().forEach((t) => t.stop());
+          return true;
+        };
+
+        scanIntervalRef.current = setInterval(async () => {
+          if (!videoRef.current || videoRef.current.readyState < 2) return;
+
+          if (barcodeDetector) {
             try {
-              const barcodes = await detector.detect(videoRef.current);
+              const barcodes = await barcodeDetector.detect(videoRef.current);
               for (const barcode of barcodes) {
-                const raw = (barcode.rawValue || '').trim();
-                if (
-                  raw.includes('qr=duck') ||
-                  raw.toUpperCase() === 'QR-DUCK-JUEXUAN-01' ||
-                  raw.toUpperCase() === 'QR-DUCK'
-                ) {
-                  setDuckFound(true);
-                  setShowQrScanner(false);
-                  clearInterval(scanIntervalRef.current);
-                  if (stream) stream.getTracks().forEach((t) => t.stop());
-                } else if (raw) {
-                  setQrScanError('掃描到的不是「覺軒花園守護鴨」的專屬 QR Code 喔！');
-                }
+                if (unlockFromRawValue(barcode.rawValue || '')) return;
               }
             } catch (e) {
-              // 忽略單幀辨識錯誤
+              // Continue with jsQR fallback.
             }
-          }, 350);
-        } else {
-          setQrScanError('此瀏覽器不支援網頁內建條碼辨識，請直接使用手機內建相機掃描小鴨背面的 QR Code 連結！');
-        }
+          }
+
+          if (window.jsQR && scanContext) {
+            try {
+              const video = videoRef.current;
+              const maxWidth = 640;
+              const scale = Math.min(1, maxWidth / video.videoWidth);
+              scanCanvas.width = Math.max(1, Math.floor(video.videoWidth * scale));
+              scanCanvas.height = Math.max(1, Math.floor(video.videoHeight * scale));
+              scanContext.drawImage(video, 0, 0, scanCanvas.width, scanCanvas.height);
+              const imageData = scanContext.getImageData(0, 0, scanCanvas.width, scanCanvas.height);
+              const result = window.jsQR(imageData.data, imageData.width, imageData.height);
+              if (result?.data) unlockFromRawValue(result.data);
+            } catch (e) {
+              // Ignore failed frames and keep scanning.
+            }
+          }
+        }, 350);
       } catch (err) {
         setQrScanError('無法開啟相機權限，請允許相機存取，或直接使用手機內建相機掃描小鴨背面的 QR Code。');
       }
@@ -1114,34 +1191,41 @@ function doGet(e) {
    * 透過 Google Apps Script (GAS) 將學習歷程寫入 Google Sheets
    */
   const syncProgressToGoogleSheets = async (finalStats) => {
-    setSyncStatus('syncing');
     const payload = {
       timestamp: new Date().toLocaleString('zh-TW'),
       stage: '關卡一：覺軒花園的微型里海',
       learnerName: playerName || '匿名探索者',
       learnerId: playerId || 'GUEST-01',
-      quizAccuracy: `${correctCount} / ${QUIZ_QUESTIONS.length} 題 (${quizAccuracyPct}%)`,
+      quizAccuracy: `${correctCount} / ${QUIZ_QUESTIONS.length} 題`,
+      quizScore: quizAccuracyPct,
+      answers: Object.fromEntries(QUIZ_QUESTIONS.map((question) => [
+        question.id,
+        {
+          selected: quizAnswers[question.id] || '',
+          correct: question.answer,
+          isCorrect: quizAnswers[question.id] === question.answer,
+        },
+      ])),
       gameScore: finalStats.score,
       waterQuality: `${finalStats.waterQuality}%`,
       junkBlocked: finalStats.junkBlocked,
     };
 
+    const endpoint = GOOGLE_SHEETS_WEB_APP_URL.trim();
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec\/?$/.test(endpoint)) {
+      console.error('Google Sheets 未同步：請在程式中設定已部署的 Apps Script /exec 網址。');
+      return;
+    }
+
     try {
-      if (gasUrl && gasUrl.startsWith('https://script.google.com/')) {
-        await fetch(gasUrl, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload),
-        });
-      } else {
-        await new Promise((r) => setTimeout(r, 850));
-        localStorage.setItem('juexuan_stage1_record', JSON.stringify(payload));
-      }
-      setSyncStatus('synced');
+      await fetch(endpoint, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload),
+      });
     } catch (error) {
       console.error('GAS 同步異常:', error);
-      setSyncStatus('synced');
     }
   };
 
@@ -1270,6 +1354,7 @@ function doGet(e) {
                     />
                   </div>
                 </div>
+
               </div>
 
               {/* 開始探索按鈕 */}
@@ -1530,20 +1615,19 @@ function doGet(e) {
                   </p>
                 </div>
 
-                {/* 隨堂小檢核（5 題選擇題，答對 4 題以上解鎖遊戲關卡） */}
+                {/* 測驗（送出前不顯示答案與分數） */}
                 <div className="bg-slate-900/90 p-4 rounded-2xl border border-sky-500/30 space-y-4">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-extrabold text-sky-300">
-                      📝 生態知識大考驗（共 5 題，答對 4 題以上解鎖遊戲）
+                      📝 生態知識大考驗（共 10 題，答對 7 題以上解鎖遊戲）
                     </span>
                     <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200">
-                      目前答對 {correctCount} / {QUIZ_QUESTIONS.length}
+                      已作答 {Object.keys(quizAnswers).length} / {QUIZ_QUESTIONS.length}
                     </span>
                   </div>
 
                   {QUIZ_QUESTIONS.map((q) => {
                     const userChoice = quizAnswers[q.id];
-                    const isCorrect = userChoice === q.answer;
                     return (
                       <div key={q.id} className="space-y-2 pt-2 border-t border-slate-800/80 first:border-t-0 first:pt-0">
                         <div className="text-xs font-bold text-white leading-snug">{q.question}</div>
@@ -1551,31 +1635,58 @@ function doGet(e) {
                           {q.options.map((opt) => (
                             <button
                               key={opt.id}
+                              type="button"
+                              disabled={quizSubmitted}
                               onClick={() => setQuizAnswers((prev) => ({ ...prev, [q.id]: opt.id }))}
                               className={`w-full text-left p-2.5 rounded-xl text-xs border transition flex items-center justify-between gap-2 ${
                                 userChoice === opt.id
-                                  ? opt.id === q.answer
-                                    ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200 font-bold'
-                                    : 'bg-rose-500/20 border-rose-400 text-rose-200'
+                                  ? 'bg-sky-500/20 border-sky-400 text-sky-100 font-bold'
                                   : 'bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-600'
                               }`}
                             >
                               <span>
                                 {opt.id}. {opt.text}
                               </span>
-                              {userChoice === opt.id && <span>{opt.id === q.answer ? '✅' : '❌'}</span>}
+                              {userChoice === opt.id && <span>✓</span>}
                             </button>
                           ))}
                         </div>
-                        {userChoice && (
-                          <p className={`text-[11px] leading-relaxed ${isCorrect ? 'text-emerald-300' : 'text-amber-300'}`}>
-                            {isCorrect ? '💡 正確！' : '💡 解析：'}
-                            {q.explanation}
-                          </p>
+                        {quizSubmitted && (
+                          <div className={`text-[11px] leading-relaxed ${userChoice === q.answer ? 'text-emerald-300' : 'text-amber-300'}`}>
+                            <p>{userChoice === q.answer ? '✅ 答對！' : `❌ 正確答案：${q.answer}`}</p>
+                            <p>💡 {q.explanation}</p>
+                          </div>
                         )}
                       </div>
                     );
                   })}
+                  {!quizSubmitted ? (
+                    <button
+                      type="button"
+                      disabled={Object.keys(quizAnswers).length !== QUIZ_QUESTIONS.length}
+                      onClick={() => setQuizSubmitted(true)}
+                      className="w-full rounded-xl bg-sky-500 px-4 py-3 text-sm font-extrabold text-slate-950 disabled:bg-slate-800 disabled:text-slate-500"
+                    >
+                      {Object.keys(quizAnswers).length === QUIZ_QUESTIONS.length
+                        ? '交卷並查看答案與分數'
+                        : `請完成所有題目（尚差 ${QUIZ_QUESTIONS.length - Object.keys(quizAnswers).length} 題）`}
+                    </button>
+                  ) : (
+                    <div className={`rounded-xl p-3 text-center text-sm font-extrabold ${quizPassed ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}`}>
+                      測驗成績：{correctCount} / {QUIZ_QUESTIONS.length} 題（{quizAccuracyPct}%）
+                      <div className="mt-1 text-xs">{quizPassed ? '通過測驗，可以進入遊戲！' : '未達 7 題，請重新作答後再試。'}</div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuizAnswers({});
+                          setQuizSubmitted(false);
+                        }}
+                        className="mt-2 text-xs underline"
+                      >
+                        重新作答
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -1592,8 +1703,10 @@ function doGet(e) {
                 >
                   <Gamepad2 className="w-5 h-5" />
                   {quizPassed
-                    ? `通過測驗 (${correctCount}/5)！進入《守護水質大作戰》`
-                    : `請完成 5 題測驗並答對至少 4 題 (${correctCount}/5)`}
+                    ? `通過測驗 (${correctCount}/10)！進入《守護水質大作戰》`
+                    : quizSubmitted
+                      ? `需答對至少 7 題才能進入遊戲 (${correctCount}/10)`
+                      : '完成並交卷後才能查看成績、進入遊戲'}
                 </button>
               </div>
             </div>
@@ -1639,7 +1752,6 @@ function doGet(e) {
                   </div>
                   <ResultChart gameStats={gameResult} quizAccuracyPct={quizAccuracyPct} />
                 </div>
-
                 {/* 解鎖下一關線索卡片（關卡二：陸地生態 —— 宮燈大道的里山共生） */}
                 <div className="bg-gradient-to-br from-indigo-950/85 via-slate-900 to-emerald-950/80 p-5 rounded-3xl border-2 border-amber-400/60 shadow-xl space-y-2.5">
                   <div className="flex items-center justify-between">
@@ -1671,6 +1783,7 @@ function doGet(e) {
                     setDuckFound(false);
                     setShowQrScanner(false);
                     setQuizAnswers({});
+                    setQuizSubmitted(false);
                   }}
                   className="py-3.5 px-4 rounded-2xl bg-gradient-to-r from-teal-400 to-emerald-400 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-1.5 shadow-lg active:scale-95 transition"
                 >
