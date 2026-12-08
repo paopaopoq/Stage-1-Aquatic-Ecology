@@ -134,8 +134,11 @@ const TurtlePhoto = ({ species }) => {
  * 優化版 p5.js 觸控互動小遊戲：守護水質大作戰
  * 加入連擊 Combo、雙層水波擴散、旋轉食物、斑龜氣泡互動與漸進難度
  */
-const WaterQualityGame = ({ onGameComplete }) => {
+const WaterQualityGame = ({ onGameComplete, onGameEnd }) => {
   const canvasParentRef = useRef(null);
+  const onGameEndRef = useRef(onGameEnd);
+  onGameEndRef.current = onGameEnd;
+  const [syncMessage, setSyncMessage] = useState('');
   const [hud, setHud] = useState({
     score: 0,
     waterQuality: 50,
@@ -161,6 +164,7 @@ const WaterQualityGame = ({ onGameComplete }) => {
   const [restartKey, setRestartKey] = useState(0);
 
   const handleRestart = () => {
+    setSyncMessage('');
     statsRef.current = {
       score: 0,
       waterQuality: 50,
@@ -219,6 +223,27 @@ const WaterQualityGame = ({ onGameComplete }) => {
         { emoji: '🥨', label: '高鹽零食', damage: 5 },
         { emoji: '🍟', label: '油炸薯條', damage: 5 },
       ];
+
+      const finishGame = (status) => {
+        if (statsRef.current.ended) return;
+        statsRef.current.ended = true;
+        const finalStats = { ...statsRef.current, status };
+        setHud(finalStats);
+        setSyncMessage('正在傳送成績到 Google Sheets…');
+        Promise.resolve()
+          .then(() => onGameEndRef.current(finalStats))
+          .then((sent) => {
+            setSyncMessage(
+              sent
+                ? '同步請求已送出；請確認 Google 試算表是否新增資料。'
+                : '同步失敗；請檢查 Apps Script 部署與授權。'
+            );
+          })
+          .catch((error) => {
+            console.error('Google Sheets 同步失敗:', error);
+            setSyncMessage('同步失敗；請檢查 Apps Script 部署與授權。');
+          });
+      };
 
       p.setup = () => {
         const w = parent.clientWidth || 360;
@@ -382,12 +407,8 @@ const WaterQualityGame = ({ onGameComplete }) => {
             statsRef.current.timeLeft -= 1;
 
             if (statsRef.current.timeLeft <= 0) {
-              statsRef.current.ended = true;
               const won = statsRef.current.waterQuality >= 50 && statsRef.current.score >= 60;
-              setHud({
-                ...statsRef.current,
-                status: won ? 'won' : 'lost',
-              });
+              finishGame(won ? 'won' : 'lost');
             } else {
               setHud((prev) => ({
                 ...prev,
@@ -509,8 +530,7 @@ const WaterQualityGame = ({ onGameComplete }) => {
             items.splice(i, 1);
 
             if (statsRef.current.waterQuality <= 0) {
-              statsRef.current.ended = true;
-              setHud({ ...statsRef.current, status: 'lost' });
+              finishGame('lost');
             } else {
               setHud((prev) => ({ ...prev, ...statsRef.current }));
             }
@@ -524,8 +544,7 @@ const WaterQualityGame = ({ onGameComplete }) => {
               statsRef.current.waterQuality = Math.max(0, statsRef.current.waterQuality - 10);
               spawnFloatingText(it.x, p.height - 25, '麵包沉底優養化 -10%', '#fbbf24');
               if (statsRef.current.waterQuality <= 0) {
-                statsRef.current.ended = true;
-                setHud({ ...statsRef.current, status: 'lost' });
+                finishGame('lost');
               }
             }
             items.splice(i, 1);
@@ -682,6 +701,11 @@ const WaterQualityGame = ({ onGameComplete }) => {
                   <RotateCcw className="w-5 h-5" /> 重新挑戰守護水質
                 </button>
               </>
+            )}
+            {syncMessage && (
+              <p className="mt-3 text-xs text-slate-300" role="status">
+                {syncMessage}
+              </p>
             )}
           </div>
         )}
@@ -1095,7 +1119,7 @@ export default function App() {
     const endpoint = GOOGLE_SHEETS_WEB_APP_URL.trim();
     if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec\/?$/.test(endpoint)) {
       console.error('Google Sheets 未同步：請在程式中設定已部署的 Apps Script /exec 網址。');
-      return;
+      return false;
     }
 
     try {
@@ -1105,15 +1129,16 @@ export default function App() {
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(payload),
       });
+      return true;
     } catch (error) {
       console.error('GAS 同步異常:', error);
+      return false;
     }
   };
 
   const handleGameComplete = (stats) => {
     setGameResult(stats);
     setStep('result');
-    syncProgressToGoogleSheets(stats);
   };
 
   return (
@@ -1604,7 +1629,10 @@ export default function App() {
                 </h2>
                 <span className="text-[11px] text-slate-400">目標：撐過 30 秒且水質 ≥ 50%</span>
               </div>
-              <WaterQualityGame onGameComplete={handleGameComplete} />
+              <WaterQualityGame
+                onGameComplete={handleGameComplete}
+                onGameEnd={syncProgressToGoogleSheets}
+              />
             </div>
           )}
 
