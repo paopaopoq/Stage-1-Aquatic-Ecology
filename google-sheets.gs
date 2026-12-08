@@ -1,8 +1,36 @@
+var SPREADSHEET_ID = "1Mx4Tg7auDbJONeB7PyEs-uh9Zimpx8FOmYJDy6jpGBg";
+
+function getTargetSheet() {
+  var spreadsheet = SpreadsheetApp.openById(SPREADSHEET_ID);
+  var sheets = spreadsheet.getSheets();
+  if (sheets.length === 0) throw new Error("試算表中沒有工作表");
+  return sheets[0];
+}
+
+function doGet() {
+  try {
+    var sheet = getTargetSheet();
+    return ContentService
+      .createTextOutput(JSON.stringify({
+        status: "ok",
+        message: "Apps Script 可以存取 Google 試算表",
+        sheet: sheet.getName()
+      }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (error) {
+    console.error("Google Sheets 連線檢查失敗:", error);
+    return ContentService
+      .createTextOutput(JSON.stringify({
+        status: "error",
+        message: "無法存取試算表，請檢查試算表 ID 和 Apps Script 授權"
+      }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
 function doPost(e) {
   try {
-    var spreadsheet = SpreadsheetApp.openById("1Mx4Tg7auDbJONeB7PyEs-uh9Zimpx8FOmYJDy6jpGBg");
-    var sheet = spreadsheet.getSheetById(0);
-    if (!sheet) throw new Error("找不到 gid=0 的工作表");
+    var sheet = getTargetSheet();
 
     var raw = e && e.postData && e.postData.contents ? e.postData.contents : "{}";
     var data = JSON.parse(raw);
