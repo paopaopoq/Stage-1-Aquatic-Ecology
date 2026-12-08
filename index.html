@@ -74,8 +74,8 @@ import {
 } from 'lucide-react';
 
 /**
- * 外部函式庫動態載入器 (Three.js, p5.js, Chart.js)
- * 確保在單一 React 檔案中無縫整合 3D 模型、2D 觸控物理水波與結算圖表
+ * 外部函式庫動態載入器 (p5.js, Chart.js, jsQR)
+ * 確保在單一 React 檔案中整合互動遊戲、結算圖表與 QR Code 掃描
  */
 const useExternalScripts = (urls) => {
   const [loaded, setLoaded] = useState(false);
@@ -111,224 +111,21 @@ const useExternalScripts = (urls) => {
 };
 
 /**
- * Three.js 互動 3D 烏龜模型展示元件
- * 呈現本土「斑龜 (Mauremys sinensis)」與外來「紅耳龜 (Trachemys scripta elegans)」特徵差異
+ * 依選取物種展示斑龜或紅耳龜的照片
  */
-const Turtle3DViewer = ({ species }) => {
-  const mountRef = useRef(null);
-
-  useEffect(() => {
-    if (!window.THREE || !mountRef.current) return;
-    const THREE = window.THREE;
-    const container = mountRef.current;
-
-    while (container.firstChild) {
-      container.removeChild(container.firstChild);
-    }
-
-    const width = container.clientWidth || 300;
-    const height = container.clientHeight || 200;
-
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
-    camera.position.set(0, 2.2, 4.3);
-    camera.lookAt(0, 0.2, 0);
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    container.appendChild(renderer.domElement);
-
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
-    scene.add(ambientLight);
-
-    const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.9);
-    dirLight.position.set(4, 6, 4);
-    scene.add(dirLight);
-
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.4);
-    rimLight.position.set(-4, 2, -4);
-    scene.add(rimLight);
-
-    const turtleGroup = new THREE.Group();
-    const isRedEared = species === 'red-eared';
-
-    // 1. 龜甲 (Carapace)
-    const shellGeo = new THREE.SphereGeometry(1.15, 32, 24, 0, Math.PI * 2, 0, Math.PI / 2);
-    shellGeo.scale(1.15, 0.58, 0.92);
-    const shellMat = new THREE.MeshStandardMaterial({
-      color: isRedEared ? 0x3b6e3c : 0x4b4237,
-      roughness: 0.45,
-      metalness: 0.1,
-    });
-    const shell = new THREE.Mesh(shellGeo, shellMat);
-    shell.position.y = 0.15;
-    turtleGroup.add(shell);
-
-    const ridgeGeo = new THREE.BoxGeometry(1.8, 0.08, 0.12);
-    const ridgeMat = new THREE.MeshStandardMaterial({
-      color: isRedEared ? 0xa3e635 : 0xd97706,
-      roughness: 0.5,
-    });
-    const ridge = new THREE.Mesh(ridgeGeo, ridgeMat);
-    ridge.position.set(0, 0.78, 0);
-    turtleGroup.add(ridge);
-
-    // 2. 腹甲 (Plastron)
-    const plastronGeo = new THREE.CylinderGeometry(1.05, 0.95, 0.16, 24);
-    plastronGeo.scale(1.15, 1, 0.92);
-    const plastronMat = new THREE.MeshStandardMaterial({
-      color: isRedEared ? 0xfef08a : 0xe7e5e4,
-      roughness: 0.6,
-    });
-    const plastron = new THREE.Mesh(plastronGeo, plastronMat);
-    plastron.position.y = 0.08;
-    turtleGroup.add(plastron);
-
-    // 3. 頭部 (Head)
-    const headGroup = new THREE.Group();
-    headGroup.position.set(1.42, 0.35, 0);
-
-    const headGeo = new THREE.SphereGeometry(0.32, 20, 20);
-    headGeo.scale(1.3, 0.9, 0.9);
-    const skinMat = new THREE.MeshStandardMaterial({
-      color: isRedEared ? 0x4d7c0f : 0x3f3f46,
-      roughness: 0.5,
-    });
-    const head = new THREE.Mesh(headGeo, skinMat);
-    headGroup.add(head);
-
-    const eyeGeo = new THREE.SphereGeometry(0.06, 12, 12);
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
-    const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
-    eyeL.position.set(0.22, 0.1, 0.22);
-    const eyeR = eyeL.clone();
-    eyeR.position.z = -0.22;
-    headGroup.add(eyeL, eyeR);
-
-    if (isRedEared) {
-      // 紅耳龜：眼後鮮紅色斑塊
-      const earGeo = new THREE.BoxGeometry(0.26, 0.09, 0.04);
-      const earMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
-      const earL = new THREE.Mesh(earGeo, earMat);
-      earL.position.set(-0.02, 0.06, 0.27);
-      const earR = earL.clone();
-      earR.position.z = -0.27;
-      headGroup.add(earL, earR);
-    } else {
-      // 斑龜：頸部多條黃綠色細縱紋
-      const stripeGeo = new THREE.BoxGeometry(0.35, 0.025, 0.03);
-      const stripeMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-      [-0.08, 0, 0.08].forEach((offsetY) => {
-        const sL = new THREE.Mesh(stripeGeo, stripeMat);
-        sL.position.set(-0.1, offsetY, 0.26);
-        const sR = sL.clone();
-        sR.position.z = -0.26;
-        headGroup.add(sL, sR);
-      });
-    }
-    turtleGroup.add(headGroup);
-
-    // 4. 四肢與尾巴
-    const legGeo = new THREE.CylinderGeometry(0.14, 0.18, 0.45, 14);
-    const legPositions = [
-      [0.75, 0.05, 0.85, 0.4],
-      [0.75, 0.05, -0.85, -0.4],
-      [-0.75, 0.05, 0.85, 0.4],
-      [-0.75, 0.05, -0.85, -0.4],
-    ];
-    legPositions.forEach(([x, y, z, rotZ]) => {
-      const leg = new THREE.Mesh(legGeo, skinMat);
-      leg.position.set(x, y, z);
-      leg.rotation.x = rotZ;
-      turtleGroup.add(leg);
-    });
-
-    const tailGeo = new THREE.ConeGeometry(0.08, isRedEared ? 0.35 : 0.75, 12);
-    tailGeo.rotateZ(Math.PI / 2);
-    const tail = new THREE.Mesh(tailGeo, skinMat);
-    tail.position.set(isRedEared ? -1.35 : -1.55, 0.15, 0);
-    turtleGroup.add(tail);
-
-    const waterGeo = new THREE.RingGeometry(1.3, 1.85, 36);
-    waterGeo.rotateX(-Math.PI / 2);
-    const waterMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0.35,
-      side: THREE.DoubleSide,
-    });
-    const waterRing = new THREE.Mesh(waterGeo, waterMat);
-    waterRing.position.y = -0.05;
-    scene.add(waterRing);
-
-    scene.add(turtleGroup);
-
-    let isDragging = false;
-    let prevX = 0;
-    let targetRotY = -0.45;
-
-    const onPointerDown = (e) => {
-      isDragging = true;
-      prevX = e.clientX || (e.touches && e.touches[0].clientX) || 0;
-    };
-    const onPointerMove = (e) => {
-      if (!isDragging) return;
-      const clientX = e.clientX || (e.touches && e.touches[0].clientX) || 0;
-      const delta = clientX - prevX;
-      targetRotY += delta * 0.015;
-      prevX = clientX;
-    };
-    const onPointerUp = () => {
-      isDragging = false;
-    };
-
-    const dom = renderer.domElement;
-    dom.addEventListener('mousedown', onPointerDown);
-    window.addEventListener('mousemove', onPointerMove);
-    window.addEventListener('mouseup', onPointerUp);
-    dom.addEventListener('touchstart', onPointerDown, { passive: true });
-    window.addEventListener('touchmove', onPointerMove, { passive: true });
-    window.addEventListener('touchend', onPointerUp);
-
-    let animId;
-    let clock = 0;
-    const animate = () => {
-      animId = requestAnimationFrame(animate);
-      clock += 0.03;
-      if (!isDragging) {
-        targetRotY += 0.008;
-      }
-      turtleGroup.rotation.y += (targetRotY - turtleGroup.rotation.y) * 0.1;
-      turtleGroup.position.y = Math.sin(clock) * 0.05;
-      waterRing.scale.setScalar(1 + Math.sin(clock * 1.2) * 0.05);
-      renderer.render(scene, camera);
-    };
-    animate();
-
-    return () => {
-      cancelAnimationFrame(animId);
-      dom.removeEventListener('mousedown', onPointerDown);
-      window.removeEventListener('mousemove', onPointerMove);
-      window.removeEventListener('mouseup', onPointerUp);
-      dom.removeEventListener('touchstart', onPointerDown);
-      window.removeEventListener('touchmove', onPointerMove);
-      window.removeEventListener('touchend', onPointerUp);
-      renderer.dispose();
-    };
-  }, [species]);
+const TurtlePhoto = ({ species }) => {
+  const isNative = species === 'native';
 
   return (
-    <div className="relative w-full h-48 bg-gradient-to-b from-teal-900/80 to-emerald-950/90 rounded-2xl overflow-hidden border border-teal-500/30 shadow-inner">
-      <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
-      <div className="absolute bottom-2 left-3 right-3 flex justify-between items-center pointer-events-none">
-        <span className="text-[11px] bg-black/50 backdrop-blur-sm text-teal-200 px-2.5 py-1 rounded-full">
-          👆 左右滑動旋轉 3D 觀察特徵
-        </span>
-        <span className="text-[11px] font-bold bg-amber-500/90 text-slate-950 px-2.5 py-1 rounded-full">
-          {species === 'native' ? '本土原生種' : '強勢外來種'}
-        </span>
-      </div>
+    <div className="relative w-full h-48 bg-slate-950 rounded-2xl overflow-hidden border border-teal-500/30 shadow-inner">
+      <img
+        src={isNative ? 'images/native-turtle.jpg' : 'images/red-eared-turtle.jpg'}
+        alt={isNative ? '台灣本土斑龜' : '外來種紅耳龜'}
+        className="w-full h-full object-contain"
+      />
+      <span className="absolute bottom-2 right-3 text-[11px] font-bold bg-amber-500/90 text-slate-950 px-2.5 py-1 rounded-full">
+        {isNative ? '本土原生種' : '強勢外來種'}
+      </span>
     </div>
   );
 };
@@ -1045,7 +842,6 @@ const GOOGLE_SHEETS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzB5m
  */
 export default function App() {
   const libsLoaded = useExternalScripts([
-    'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
     'https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js',
     'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js',
     'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js',
@@ -1062,7 +858,7 @@ export default function App() {
   const videoRef = useRef(null);
   const scanIntervalRef = useRef(null);
 
-  // 教學頁面狀態：3D 模型切換 & 10 題測驗
+  // 教學頁面狀態：物種照片切換 & 10 題測驗
   const [selectedSpecies, setSelectedSpecies] = useState('native'); // 'native' | 'red-eared'
   const [quizAnswers, setQuizAnswers] = useState({});
   const [quizSubmitted, setQuizSubmitted] = useState(false);
@@ -1410,7 +1206,7 @@ export default function App() {
                   領取圖文地圖線索 <ChevronRight className="w-5 h-5" />
                 </button>
                 <p className="text-center text-[11px] text-slate-500 mt-2.5">
-                  {libsLoaded ? '● 互動引擎 (Three.js / p5.js / Chart.js) 已就緒' : '○ 正在載入互動模組...'}
+                  {libsLoaded ? '● 互動引擎 (p5.js / Chart.js / QR 掃描) 已就緒' : '○ 正在載入互動模組...'}
                 </p>
               </div>
             </div>
@@ -1593,11 +1389,11 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* 知識卡片 2：Three.js 3D 斑龜 vs 紅耳龜互動比較 */}
+                {/* 知識卡片 2：斑龜 vs 紅耳龜照片比較 */}
                 <div className="bg-slate-900/85 p-4 rounded-2xl border border-teal-500/25 space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-bold text-white flex items-center gap-1.5">
-                      <Eye className="w-4 h-4 text-amber-300" /> 知識點 2：3D 龜龜特徵與生態位比較
+                      <Eye className="w-4 h-4 text-amber-300" /> 知識點 2：龜龜特徵與生態位比較
                     </span>
                   </div>
 
@@ -1625,8 +1421,8 @@ export default function App() {
                     </button>
                   </div>
 
-                  {/* Three.js 3D 畫布 */}
-                  <Turtle3DViewer species={selectedSpecies} />
+                  {/* 依選取物種切換照片 */}
+                  <TurtlePhoto species={selectedSpecies} />
 
                   {/* 特徵說明對照 */}
                   {selectedSpecies === 'native' ? (
