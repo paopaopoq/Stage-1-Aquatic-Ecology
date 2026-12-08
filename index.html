@@ -214,10 +214,10 @@ const WaterQualityGame = ({ onGameComplete }) => {
         { emoji: '🐌', label: '田螺', points: 25 },
       ];
       const junkTypes = [
-        { emoji: '🍞', label: '人類麵包', damage: 20 },
-        { emoji: '🍪', label: '加工餅乾', damage: 22 },
-        { emoji: '🥨', label: '高鹽零食', damage: 25 },
-        { emoji: '🍟', label: '油炸薯條', damage: 25 },
+        { emoji: '🍞', label: '人類麵包', damage: 5 },
+        { emoji: '🍪', label: '加工餅乾', damage: 5 },
+        { emoji: '🥨', label: '高鹽零食', damage: 5 },
+        { emoji: '🍟', label: '油炸薯條', damage: 5 },
       ];
 
       p.setup = () => {
@@ -334,11 +334,11 @@ const WaterQualityGame = ({ onGameComplete }) => {
         const clearRatio = p.constrain((waterQuality - 50) / 50, 0, 1);
         const belowThresholdRatio = p.constrain((50 - waterQuality) / 50, 0, 1);
         const topColor = waterQuality >= 50
-          ? p.lerpColor(p.color('#53614c'), p.color('#0d9488'), clearRatio)
-          : p.lerpColor(p.color('#3f4e2c'), p.color('#53614c'), qRatio * 2);
+          ? p.lerpColor(p.color('#2e7d32'), p.color('#005ab5'), clearRatio)
+          : p.lerpColor(p.color('#1f5a3a'), p.color('#2e7d32'), qRatio * 2);
         const botColor = waterQuality >= 50
-          ? p.lerpColor(p.color('#383a30'), p.color('#064e3b'), clearRatio)
-          : p.lerpColor(p.color('#292524'), p.color('#383a30'), qRatio * 2);
+          ? p.lerpColor(p.color('#1b5e20'), p.color('#003f80'), clearRatio)
+          : p.lerpColor(p.color('#123d2b'), p.color('#1b5e20'), qRatio * 2);
 
         for (let y = 0; y < p.height; y += 6) {
           const inter = y / p.height;
@@ -349,12 +349,12 @@ const WaterQualityGame = ({ onGameComplete }) => {
 
         const murkiness = waterQuality >= 50 ? 1 - clearRatio : 1 + belowThresholdRatio;
         p.noStroke();
-        p.fill(92, 75, 43, 82 * murkiness);
+        p.fill(33, 75, 43, 82 * murkiness);
         p.rect(0, 0, p.width, p.height);
         for (let i = 0; i < 18; i++) {
           const x = (i * 71 + p.frameCount * (0.25 + (i % 3) * 0.12)) % p.width;
           const y = (i * 97 + p.frameCount * (0.18 + (i % 4) * 0.08)) % p.height;
-          p.fill(196, 174, 123, 75 * murkiness);
+          p.fill(119, 145, 88, 75 * murkiness);
           p.ellipse(x, y, 3 + (i % 3), 3 + (i % 3));
         }
 
@@ -502,7 +502,7 @@ const WaterQualityGame = ({ onGameComplete }) => {
               const gain = it.points + (comboCount >= 3 ? 5 : 0);
               statsRef.current.score += gain;
               statsRef.current.naturalEaten += 1;
-              statsRef.current.waterQuality = Math.min(100, statsRef.current.waterQuality + 5);
+              statsRef.current.waterQuality = Math.min(100, statsRef.current.waterQuality + 10);
               turtle.happyTimer = 30;
               spawnFloatingText(turtle.x, turtle.y - 36, `+${gain} 天然營養!`, '#6ee7b7');
             }
