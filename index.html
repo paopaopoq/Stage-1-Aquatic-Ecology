@@ -138,7 +138,7 @@ const WaterQualityGame = ({ onGameComplete }) => {
   const canvasParentRef = useRef(null);
   const [hud, setHud] = useState({
     score: 0,
-    waterQuality: 30,
+    waterQuality: 50,
     timeLeft: 30,
     naturalEaten: 0,
     junkBlocked: 0,
@@ -149,7 +149,7 @@ const WaterQualityGame = ({ onGameComplete }) => {
 
   const statsRef = useRef({
     score: 0,
-    waterQuality: 30,
+    waterQuality: 50,
     timeLeft: 30,
     naturalEaten: 0,
     junkBlocked: 0,
@@ -163,7 +163,7 @@ const WaterQualityGame = ({ onGameComplete }) => {
   const handleRestart = () => {
     statsRef.current = {
       score: 0,
-      waterQuality: 30,
+      waterQuality: 50,
       timeLeft: 30,
       naturalEaten: 0,
       junkBlocked: 0,
@@ -173,7 +173,7 @@ const WaterQualityGame = ({ onGameComplete }) => {
     };
     setHud({
       score: 0,
-      waterQuality: 30,
+      waterQuality: 50,
       timeLeft: 30,
       naturalEaten: 0,
       junkBlocked: 0,
@@ -329,9 +329,16 @@ const WaterQualityGame = ({ onGameComplete }) => {
 
       p.draw = () => {
         // 1. 覺軒花園池塘水色背景（隨水質分數變化清澈度）
-        const qRatio = p.constrain(statsRef.current.waterQuality / 100, 0, 1);
-        const topColor = p.lerpColor(p.color('#3f4e2c'), p.color('#0d9488'), qRatio);
-        const botColor = p.lerpColor(p.color('#292524'), p.color('#064e3b'), qRatio);
+        const waterQuality = p.constrain(statsRef.current.waterQuality, 0, 100);
+        const qRatio = waterQuality / 100;
+        const clearRatio = p.constrain((waterQuality - 50) / 50, 0, 1);
+        const belowThresholdRatio = p.constrain((50 - waterQuality) / 50, 0, 1);
+        const topColor = waterQuality >= 50
+          ? p.lerpColor(p.color('#53614c'), p.color('#0d9488'), clearRatio)
+          : p.lerpColor(p.color('#3f4e2c'), p.color('#53614c'), qRatio * 2);
+        const botColor = waterQuality >= 50
+          ? p.lerpColor(p.color('#383a30'), p.color('#064e3b'), clearRatio)
+          : p.lerpColor(p.color('#292524'), p.color('#383a30'), qRatio * 2);
 
         for (let y = 0; y < p.height; y += 6) {
           const inter = y / p.height;
@@ -340,7 +347,7 @@ const WaterQualityGame = ({ onGameComplete }) => {
           p.rect(0, y, p.width, 7);
         }
 
-        const murkiness = 1 - qRatio;
+        const murkiness = waterQuality >= 50 ? 1 - clearRatio : 1 + belowThresholdRatio;
         p.noStroke();
         p.fill(92, 75, 43, 82 * murkiness);
         p.rect(0, 0, p.width, p.height);
