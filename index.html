@@ -138,7 +138,7 @@ const WaterQualityGame = ({ onGameComplete }) => {
   const canvasParentRef = useRef(null);
   const [hud, setHud] = useState({
     score: 0,
-    waterQuality: 100,
+    waterQuality: 30,
     timeLeft: 30,
     naturalEaten: 0,
     junkBlocked: 0,
@@ -149,7 +149,7 @@ const WaterQualityGame = ({ onGameComplete }) => {
 
   const statsRef = useRef({
     score: 0,
-    waterQuality: 100,
+    waterQuality: 30,
     timeLeft: 30,
     naturalEaten: 0,
     junkBlocked: 0,
@@ -163,7 +163,7 @@ const WaterQualityGame = ({ onGameComplete }) => {
   const handleRestart = () => {
     statsRef.current = {
       score: 0,
-      waterQuality: 100,
+      waterQuality: 30,
       timeLeft: 30,
       naturalEaten: 0,
       junkBlocked: 0,
@@ -173,7 +173,7 @@ const WaterQualityGame = ({ onGameComplete }) => {
     };
     setHud({
       score: 0,
-      waterQuality: 100,
+      waterQuality: 30,
       timeLeft: 30,
       naturalEaten: 0,
       junkBlocked: 0,
@@ -340,6 +340,17 @@ const WaterQualityGame = ({ onGameComplete }) => {
           p.rect(0, y, p.width, 7);
         }
 
+        const murkiness = 1 - qRatio;
+        p.noStroke();
+        p.fill(92, 75, 43, 82 * murkiness);
+        p.rect(0, 0, p.width, p.height);
+        for (let i = 0; i < 18; i++) {
+          const x = (i * 71 + p.frameCount * (0.25 + (i % 3) * 0.12)) % p.width;
+          const y = (i * 97 + p.frameCount * (0.18 + (i % 4) * 0.08)) % p.height;
+          p.fill(196, 174, 123, 75 * murkiness);
+          p.ellipse(x, y, 3 + (i % 3), 3 + (i % 3));
+        }
+
         // 水底氣泡與睡蓮裝飾
         p.fill(16, 185, 129, 45);
         p.ellipse(45, 90, 72, 44);
@@ -437,29 +448,6 @@ const WaterQualityGame = ({ onGameComplete }) => {
         }
         turtle.x = p.lerp(turtle.x, p.constrain(turtle.targetX, 45, p.width - 45), 0.036);
 
-        p.push();
-        p.translate(turtle.x, turtle.y + p.sin(turtle.swimPhase) * 3);
-        p.noStroke();
-        if (turtle.happyTimer > 0) {
-          turtle.happyTimer--;
-          p.fill(52, 211, 153, 85);
-          p.ellipse(0, 0, 90, 74);
-        } else if (turtle.sickTimer > 0) {
-          turtle.sickTimer--;
-          p.fill(248, 113, 113, 100);
-          p.ellipse(0, 0, 90, 74);
-        }
-        p.textSize(46);
-        p.text('🐢', 0, 0);
-        p.fill(255, 255, 255, 230);
-        p.textSize(11);
-        p.text(
-          turtle.sickTimer > 0 ? '嗚...好油膩！' : turtle.happyTimer > 0 ? '真美味！🌿' : '本土斑龜',
-          0,
-          34
-        );
-        p.pop();
-
         // 5. 掉落食物更新與碰撞
         for (let i = items.length - 1; i >= 0; i--) {
           const it = items[i];
@@ -537,7 +525,53 @@ const WaterQualityGame = ({ onGameComplete }) => {
           }
         }
 
-        // 6. 漂浮分數特效
+        // 6. 將斑龜畫在前景，避免被掉落食物遮住
+        turtle.happyTimer = Math.max(0, turtle.happyTimer - 1);
+        turtle.sickTimer = Math.max(0, turtle.sickTimer - 1);
+        p.push();
+        p.translate(turtle.x, turtle.y + p.sin(turtle.swimPhase) * 3);
+        p.noStroke();
+        if (turtle.happyTimer > 0 || turtle.sickTimer > 0) {
+          p.fill(turtle.happyTimer > 0 ? p.color(52, 211, 153, 85) : p.color(248, 113, 113, 100));
+          p.ellipse(0, 0, 90, 74);
+        }
+        p.fill(73, 91, 48);
+        p.ellipse(-22, 16, 20, 13);
+        p.ellipse(18, 16, 20, 13);
+        p.ellipse(-22, -15, 20, 13);
+        p.ellipse(18, -15, 20, 13);
+        p.fill(125, 99, 53);
+        p.ellipse(0, 0, 57, 39);
+        p.fill(78, 105, 57);
+        p.ellipse(0, -2, 45, 31);
+        p.noFill();
+        p.stroke(184, 164, 104);
+        p.strokeWeight(1.5);
+        p.ellipse(0, -2, 22, 28);
+        p.line(-21, -2, 21, -2);
+        p.line(-12, -14, -12, 10);
+        p.line(12, -14, 12, 10);
+        p.noStroke();
+        p.fill(105, 132, 72);
+        p.ellipse(30, -2, 24, 19);
+        p.fill(255, 255, 255);
+        p.ellipse(34, -6, 5, 5);
+        p.fill(25, 30, 20);
+        p.ellipse(35, -6, 2.5, 2.5);
+        p.fill(245, 220, 122);
+        p.ellipse(25, 1, 13, 2);
+        p.ellipse(25, 5, 11, 2);
+        p.ellipse(25, 9, 8, 2);
+        p.fill(255, 255, 255, 235);
+        p.textSize(11);
+        p.text(
+          turtle.sickTimer > 0 ? '嗚...好油膩！' : turtle.happyTimer > 0 ? '真美味！' : '本土斑龜',
+          0,
+          36
+        );
+        p.pop();
+
+        // 7. 漂浮分數特效
         for (let i = particles.length - 1; i >= 0; i--) {
           const pt = particles[i];
           pt.y += pt.vy;
