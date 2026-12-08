@@ -4,8 +4,41 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>覺軒花園的微型里海</title>
+  <style>
+    html,
+    body {
+      min-height: 100%;
+      margin: 0;
+      background: #000000;
+    }
+  </style>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="style.css" />
+  <script>
+    const aquaticBlue = {
+      50: '#e6f2ff',
+      100: '#cce5ff',
+      200: '#99cbff',
+      300: '#66b0ff',
+      400: '#3385d6',
+      500: '#005ab5',
+      600: '#004a94',
+      700: '#003f80',
+      800: '#00356b',
+      900: '#002b57',
+      950: '#00162c',
+    };
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            teal: aquaticBlue,
+            emerald: aquaticBlue,
+            sky: aquaticBlue,
+          },
+        },
+      },
+    };
+  </script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
   <script type="importmap">
     {
@@ -41,8 +74,8 @@ import {
 } from 'lucide-react';
 
 /**
- * 外部函式庫動態載入器 (p5.js, Chart.js, jsQR)
- * 確保在單一 React 檔案中整合互動小遊戲、結算圖表與 QR Code 掃描
+ * 外部函式庫動態載入器 (Three.js, p5.js, Chart.js)
+ * 確保在單一 React 檔案中無縫整合 3D 模型、2D 觸控物理水波與結算圖表
  */
 const useExternalScripts = (urls) => {
   const [loaded, setLoaded] = useState(false);
@@ -78,32 +111,225 @@ const useExternalScripts = (urls) => {
 };
 
 /**
- * 顯示斑龜與紅耳龜的實際照片
+ * Three.js 互動 3D 烏龜模型展示元件
+ * 呈現本土「斑龜 (Mauremys sinensis)」與外來「紅耳龜 (Trachemys scripta elegans)」特徵差異
  */
-const TurtlePhotoViewer = ({ species }) => {
-  const photo = species === 'red-eared'
-    ? {
-      src: 'images/red-eared-turtle.jpg',
-      alt: '紅耳龜照片，眼睛後方有紅色斑塊',
-      caption: '紅耳龜（外來入侵種）',
+const Turtle3DViewer = ({ species }) => {
+  const mountRef = useRef(null);
+
+  useEffect(() => {
+    if (!window.THREE || !mountRef.current) return;
+    const THREE = window.THREE;
+    const container = mountRef.current;
+
+    while (container.firstChild) {
+      container.removeChild(container.firstChild);
     }
-    : {
-      src: 'images/native-turtle.jpg',
-      alt: '斑龜照片，頸部有黃色條紋',
-      caption: '斑龜（本土原生種）',
+
+    const width = container.clientWidth || 300;
+    const height = container.clientHeight || 200;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
+    camera.position.set(0, 2.2, 4.3);
+    camera.lookAt(0, 0.2, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(width, height);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.9);
+    dirLight.position.set(4, 6, 4);
+    scene.add(dirLight);
+
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.4);
+    rimLight.position.set(-4, 2, -4);
+    scene.add(rimLight);
+
+    const turtleGroup = new THREE.Group();
+    const isRedEared = species === 'red-eared';
+
+    // 1. 龜甲 (Carapace)
+    const shellGeo = new THREE.SphereGeometry(1.15, 32, 24, 0, Math.PI * 2, 0, Math.PI / 2);
+    shellGeo.scale(1.15, 0.58, 0.92);
+    const shellMat = new THREE.MeshStandardMaterial({
+      color: isRedEared ? 0x3b6e3c : 0x4b4237,
+      roughness: 0.45,
+      metalness: 0.1,
+    });
+    const shell = new THREE.Mesh(shellGeo, shellMat);
+    shell.position.y = 0.15;
+    turtleGroup.add(shell);
+
+    const ridgeGeo = new THREE.BoxGeometry(1.8, 0.08, 0.12);
+    const ridgeMat = new THREE.MeshStandardMaterial({
+      color: isRedEared ? 0xa3e635 : 0xd97706,
+      roughness: 0.5,
+    });
+    const ridge = new THREE.Mesh(ridgeGeo, ridgeMat);
+    ridge.position.set(0, 0.78, 0);
+    turtleGroup.add(ridge);
+
+    // 2. 腹甲 (Plastron)
+    const plastronGeo = new THREE.CylinderGeometry(1.05, 0.95, 0.16, 24);
+    plastronGeo.scale(1.15, 1, 0.92);
+    const plastronMat = new THREE.MeshStandardMaterial({
+      color: isRedEared ? 0xfef08a : 0xe7e5e4,
+      roughness: 0.6,
+    });
+    const plastron = new THREE.Mesh(plastronGeo, plastronMat);
+    plastron.position.y = 0.08;
+    turtleGroup.add(plastron);
+
+    // 3. 頭部 (Head)
+    const headGroup = new THREE.Group();
+    headGroup.position.set(1.42, 0.35, 0);
+
+    const headGeo = new THREE.SphereGeometry(0.32, 20, 20);
+    headGeo.scale(1.3, 0.9, 0.9);
+    const skinMat = new THREE.MeshStandardMaterial({
+      color: isRedEared ? 0x4d7c0f : 0x3f3f46,
+      roughness: 0.5,
+    });
+    const head = new THREE.Mesh(headGeo, skinMat);
+    headGroup.add(head);
+
+    const eyeGeo = new THREE.SphereGeometry(0.06, 12, 12);
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
+    const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+    eyeL.position.set(0.22, 0.1, 0.22);
+    const eyeR = eyeL.clone();
+    eyeR.position.z = -0.22;
+    headGroup.add(eyeL, eyeR);
+
+    if (isRedEared) {
+      // 紅耳龜：眼後鮮紅色斑塊
+      const earGeo = new THREE.BoxGeometry(0.26, 0.09, 0.04);
+      const earMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+      const earL = new THREE.Mesh(earGeo, earMat);
+      earL.position.set(-0.02, 0.06, 0.27);
+      const earR = earL.clone();
+      earR.position.z = -0.27;
+      headGroup.add(earL, earR);
+    } else {
+      // 斑龜：頸部多條黃綠色細縱紋
+      const stripeGeo = new THREE.BoxGeometry(0.35, 0.025, 0.03);
+      const stripeMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+      [-0.08, 0, 0.08].forEach((offsetY) => {
+        const sL = new THREE.Mesh(stripeGeo, stripeMat);
+        sL.position.set(-0.1, offsetY, 0.26);
+        const sR = sL.clone();
+        sR.position.z = -0.26;
+        headGroup.add(sL, sR);
+      });
+    }
+    turtleGroup.add(headGroup);
+
+    // 4. 四肢與尾巴
+    const legGeo = new THREE.CylinderGeometry(0.14, 0.18, 0.45, 14);
+    const legPositions = [
+      [0.75, 0.05, 0.85, 0.4],
+      [0.75, 0.05, -0.85, -0.4],
+      [-0.75, 0.05, 0.85, 0.4],
+      [-0.75, 0.05, -0.85, -0.4],
+    ];
+    legPositions.forEach(([x, y, z, rotZ]) => {
+      const leg = new THREE.Mesh(legGeo, skinMat);
+      leg.position.set(x, y, z);
+      leg.rotation.x = rotZ;
+      turtleGroup.add(leg);
+    });
+
+    const tailGeo = new THREE.ConeGeometry(0.08, isRedEared ? 0.35 : 0.75, 12);
+    tailGeo.rotateZ(Math.PI / 2);
+    const tail = new THREE.Mesh(tailGeo, skinMat);
+    tail.position.set(isRedEared ? -1.35 : -1.55, 0.15, 0);
+    turtleGroup.add(tail);
+
+    const waterGeo = new THREE.RingGeometry(1.3, 1.85, 36);
+    waterGeo.rotateX(-Math.PI / 2);
+    const waterMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.35,
+      side: THREE.DoubleSide,
+    });
+    const waterRing = new THREE.Mesh(waterGeo, waterMat);
+    waterRing.position.y = -0.05;
+    scene.add(waterRing);
+
+    scene.add(turtleGroup);
+
+    let isDragging = false;
+    let prevX = 0;
+    let targetRotY = -0.45;
+
+    const onPointerDown = (e) => {
+      isDragging = true;
+      prevX = e.clientX || (e.touches && e.touches[0].clientX) || 0;
+    };
+    const onPointerMove = (e) => {
+      if (!isDragging) return;
+      const clientX = e.clientX || (e.touches && e.touches[0].clientX) || 0;
+      const delta = clientX - prevX;
+      targetRotY += delta * 0.015;
+      prevX = clientX;
+    };
+    const onPointerUp = () => {
+      isDragging = false;
     };
 
+    const dom = renderer.domElement;
+    dom.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('mousemove', onPointerMove);
+    window.addEventListener('mouseup', onPointerUp);
+    dom.addEventListener('touchstart', onPointerDown, { passive: true });
+    window.addEventListener('touchmove', onPointerMove, { passive: true });
+    window.addEventListener('touchend', onPointerUp);
+
+    let animId;
+    let clock = 0;
+    const animate = () => {
+      animId = requestAnimationFrame(animate);
+      clock += 0.03;
+      if (!isDragging) {
+        targetRotY += 0.008;
+      }
+      turtleGroup.rotation.y += (targetRotY - turtleGroup.rotation.y) * 0.1;
+      turtleGroup.position.y = Math.sin(clock) * 0.05;
+      waterRing.scale.setScalar(1 + Math.sin(clock * 1.2) * 0.05);
+      renderer.render(scene, camera);
+    };
+    animate();
+
+    return () => {
+      cancelAnimationFrame(animId);
+      dom.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('mousemove', onPointerMove);
+      window.removeEventListener('mouseup', onPointerUp);
+      dom.removeEventListener('touchstart', onPointerDown);
+      window.removeEventListener('touchmove', onPointerMove);
+      window.removeEventListener('touchend', onPointerUp);
+      renderer.dispose();
+    };
+  }, [species]);
+
   return (
-    <figure className="relative w-full h-64 rounded-2xl overflow-hidden border border-teal-500/30 bg-black">
-      <img
-        src={photo.src}
-        alt={photo.alt}
-        className="w-full h-full object-contain"
-      />
-      <figcaption className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/75 px-3 py-1.5 text-xs font-bold text-white whitespace-nowrap">
-        {photo.caption}
-      </figcaption>
-    </figure>
+    <div className="relative w-full h-48 bg-gradient-to-b from-teal-900/80 to-emerald-950/90 rounded-2xl overflow-hidden border border-teal-500/30 shadow-inner">
+      <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
+      <div className="absolute bottom-2 left-3 right-3 flex justify-between items-center pointer-events-none">
+        <span className="text-[11px] bg-black/50 backdrop-blur-sm text-teal-200 px-2.5 py-1 rounded-full">
+          👆 左右滑動旋轉 3D 觀察特徵
+        </span>
+        <span className="text-[11px] font-bold bg-amber-500/90 text-slate-950 px-2.5 py-1 rounded-full">
+          {species === 'native' ? '本土原生種' : '強勢外來種'}
+        </span>
+      </div>
+    </div>
   );
 };
 
@@ -111,11 +337,11 @@ const TurtlePhotoViewer = ({ species }) => {
  * 優化版 p5.js 觸控互動小遊戲：守護水質大作戰
  * 加入連擊 Combo、雙層水波擴散、旋轉食物、斑龜氣泡互動與漸進難度
  */
-const WaterQualityGame = ({ onGameComplete, p5Ready }) => {
+const WaterQualityGame = ({ onGameComplete }) => {
   const canvasParentRef = useRef(null);
   const [hud, setHud] = useState({
     score: 0,
-    waterQuality: 40,
+    waterQuality: 100,
     timeLeft: 30,
     naturalEaten: 0,
     junkBlocked: 0,
@@ -126,7 +352,7 @@ const WaterQualityGame = ({ onGameComplete, p5Ready }) => {
 
   const statsRef = useRef({
     score: 0,
-    waterQuality: 40,
+    waterQuality: 100,
     timeLeft: 30,
     naturalEaten: 0,
     junkBlocked: 0,
@@ -140,7 +366,7 @@ const WaterQualityGame = ({ onGameComplete, p5Ready }) => {
   const handleRestart = () => {
     statsRef.current = {
       score: 0,
-      waterQuality: 40,
+      waterQuality: 100,
       timeLeft: 30,
       naturalEaten: 0,
       junkBlocked: 0,
@@ -150,7 +376,7 @@ const WaterQualityGame = ({ onGameComplete, p5Ready }) => {
     };
     setHud({
       score: 0,
-      waterQuality: 40,
+      waterQuality: 100,
       timeLeft: 30,
       naturalEaten: 0,
       junkBlocked: 0,
@@ -162,7 +388,7 @@ const WaterQualityGame = ({ onGameComplete, p5Ready }) => {
   };
 
   useEffect(() => {
-    if (!p5Ready || !window.p5 || !canvasParentRef.current) return;
+    if (!window.p5 || !canvasParentRef.current) return;
 
     const parent = canvasParentRef.current;
     let p5Instance = null;
@@ -238,44 +464,6 @@ const WaterQualityGame = ({ onGameComplete, p5Ready }) => {
         });
       };
 
-      const drawTurtle = () => {
-        p.push();
-        p.noStroke();
-        p.fill(58, 91, 58);
-        p.triangle(-27, 1, -39, -4, -38, 6);
-        p.ellipse(-18, -12, 16, 9);
-        p.ellipse(15, -12, 16, 9);
-        p.ellipse(-18, 12, 16, 9);
-        p.ellipse(15, 12, 16, 9);
-        p.fill(219, 204, 148);
-        p.ellipse(-2, 4, 45, 20);
-        p.fill(33, 75, 48);
-        p.ellipse(-2, -3, 60, 36);
-        p.fill(70, 120, 71);
-        p.ellipse(-2, -6, 48, 27);
-        p.stroke(38, 82, 50);
-        p.strokeWeight(1.4);
-        p.line(-17, -17, -17, 5);
-        p.line(-2, -19, -2, 7);
-        p.line(13, -17, 13, 5);
-        p.line(-23, -5, 19, -5);
-        p.noStroke();
-        p.fill(72, 117, 66);
-        p.ellipse(26, -5, 20, 12);
-        p.ellipse(39, -8, 19, 17);
-        p.stroke(213, 203, 121);
-        p.strokeWeight(1.2);
-        p.line(23, -9, 33, -10);
-        p.line(23, -5, 33, -6);
-        p.line(24, -1, 32, -2);
-        p.noStroke();
-        p.fill(255, 246, 202);
-        p.ellipse(44, -12, 5, 5);
-        p.fill(22, 36, 24);
-        p.ellipse(45, -12, 2.5, 2.5);
-        p.pop();
-      };
-
       const createRipple = (x, y) => {
         ripples.push({
           x,
@@ -343,10 +531,10 @@ const WaterQualityGame = ({ onGameComplete, p5Ready }) => {
       };
 
       p.draw = () => {
-        // 1. 水質滿分時清澈湛藍，污染累積後逐漸轉為混濁色
+        // 1. 覺軒花園池塘水色背景（隨水質分數變化清澈度）
         const qRatio = p.constrain(statsRef.current.waterQuality / 100, 0, 1);
-        const topColor = p.lerpColor(p.color('#514d38'), p.color('#38bdf8'), qRatio);
-        const botColor = p.lerpColor(p.color('#29271f'), p.color('#005ab5'), qRatio);
+        const topColor = p.lerpColor(p.color('#3f4e2c'), p.color('#0d9488'), qRatio);
+        const botColor = p.lerpColor(p.color('#292524'), p.color('#064e3b'), qRatio);
 
         for (let y = 0; y < p.height; y += 6) {
           const inter = y / p.height;
@@ -355,15 +543,8 @@ const WaterQualityGame = ({ onGameComplete, p5Ready }) => {
           p.rect(0, y, p.width, 7);
         }
 
-        if (qRatio < 1) {
-          p.noStroke();
-          p.fill(92, 82, 48, (1 - qRatio) * 55);
-          p.ellipse(p.width * 0.28, p.height * 0.48, 115, 58);
-          p.ellipse(p.width * 0.72, p.height * 0.68, 140, 70);
-        }
-
         // 水底氣泡與睡蓮裝飾
-        p.fill(0, 90, 181, 45);
+        p.fill(16, 185, 129, 45);
         p.ellipse(45, 90, 72, 44);
         p.ellipse(p.width - 48, 155, 82, 50);
 
@@ -457,7 +638,7 @@ const WaterQualityGame = ({ onGameComplete, p5Ready }) => {
         } else {
           turtle.targetX = p.width / 2 + p.sin(turtle.swimPhase * 0.25) * (p.width * 0.28);
         }
-        turtle.x = p.lerp(turtle.x, p.constrain(turtle.targetX, 50, p.width - 50), 0.036);
+        turtle.x = p.lerp(turtle.x, p.constrain(turtle.targetX, 45, p.width - 45), 0.036);
 
         p.push();
         p.translate(turtle.x, turtle.y + p.sin(turtle.swimPhase) * 3);
@@ -471,7 +652,8 @@ const WaterQualityGame = ({ onGameComplete, p5Ready }) => {
           p.fill(248, 113, 113, 100);
           p.ellipse(0, 0, 90, 74);
         }
-        drawTurtle();
+        p.textSize(46);
+        p.text('🐢', 0, 0);
         p.fill(255, 255, 255, 230);
         p.textSize(11);
         p.text(
@@ -530,7 +712,7 @@ const WaterQualityGame = ({ onGameComplete, p5Ready }) => {
               statsRef.current.naturalEaten += 1;
               statsRef.current.waterQuality = Math.min(100, statsRef.current.waterQuality + 5);
               turtle.happyTimer = 30;
-              spawnFloatingText(turtle.x, turtle.y - 36, `+${gain}分・水質 +5%`, '#6ee7b7');
+              spawnFloatingText(turtle.x, turtle.y - 36, `+${gain} 天然營養!`, '#6ee7b7');
             }
             items.splice(i, 1);
 
@@ -579,7 +761,7 @@ const WaterQualityGame = ({ onGameComplete, p5Ready }) => {
         p5Instance.remove();
       }
     };
-  }, [p5Ready, restartKey]);
+  }, [restartKey]);
 
   return (
     <div className="flex flex-col h-full">
@@ -605,8 +787,8 @@ const WaterQualityGame = ({ onGameComplete, p5Ready }) => {
 
       {/* 操作提示條 */}
       <div className="flex items-center justify-between text-xs bg-teal-950/80 text-teal-100 px-3 py-1.5 rounded-xl mb-2 border border-teal-700/40">
-        <span>保留 <strong className="text-emerald-300">🍃🦗🐌</strong> 讓水質變清澈</span>
-        <span>滑動推開 <strong className="text-rose-300">🍞🍪🍟</strong> 污染物</span>
+        <span>🖐️ 滑動產生水波推開 <strong className="text-rose-300">🍞🍪🍟</strong></span>
+        <span>保留 <strong className="text-emerald-300">🍃🦗🐌</strong> 給斑龜</span>
       </div>
 
       {/* p5.js 互動畫布區 */}
@@ -695,12 +877,12 @@ const ResultChart = ({ gameStats, quizAccuracyPct }) => {
               Math.min(100, gameStats.naturalEaten * 20),
             ],
             backgroundColor: [
-              'rgba(0, 90, 181, 0.82)',
-              'rgba(32, 120, 207, 0.82)',
-              'rgba(73, 154, 230, 0.82)',
-              'rgba(145, 198, 245, 0.82)',
+              'rgba(52, 211, 153, 0.78)',
+              'rgba(56, 189, 248, 0.78)',
+              'rgba(251, 191, 36, 0.78)',
+              'rgba(167, 139, 250, 0.78)',
             ],
-            borderColor: ['#005ab5', '#2078cf', '#499ae6', '#91c6f5'],
+            borderColor: ['#34d399', '#38bdf8', '#fbbf24', '#a78bfa'],
             borderWidth: 2,
             borderRadius: 8,
           },
@@ -855,7 +1037,7 @@ const QUIZ_QUESTIONS = [
   },
 ];
 
-const GOOGLE_SHEETS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzw9X20sP2bSmFKKT4qgksfX9lBReosQ9221BqAD1fO9qT0jn3TgXFojf95kRGebyL-zA/exec';
+const GOOGLE_SHEETS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzB5mHQb7A9mYqlGxIZxp6AEZre8N2qrWRdRzq42guA60rm0z41KyGRE1U00G2bZEfvqg/exec';
 
 /**
  * 主應用程式：關卡一：水域生態 —— 覺軒花園的微型里海 (Mobile-First SPA)
@@ -863,6 +1045,7 @@ const GOOGLE_SHEETS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzw9X
  */
 export default function App() {
   const libsLoaded = useExternalScripts([
+    'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
     'https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js',
     'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js',
     'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js',
@@ -871,7 +1054,6 @@ export default function App() {
   const [step, setStep] = useState('home'); // 'home' | 'clue' | 'learn' | 'game' | 'result'
   const [playerName, setPlayerName] = useState('');
   const [playerId, setPlayerId] = useState('');
-  const hasCompletePlayerInfo = playerName.trim() !== '' && playerId.trim() !== '';
 
   // QR-Duck 實體小鴨掃描解鎖狀態（僅限掃描實體小鴨背面 QR Code 解鎖）
   const [duckFound, setDuckFound] = useState(false);
@@ -880,7 +1062,7 @@ export default function App() {
   const videoRef = useRef(null);
   const scanIntervalRef = useRef(null);
 
-  // 教學頁面狀態：龜類照片切換 & 10 題測驗
+  // 教學頁面狀態：3D 模型切換 & 10 題測驗
   const [selectedSpecies, setSelectedSpecies] = useState('native'); // 'native' | 'red-eared'
   const [quizAnswers, setQuizAnswers] = useState({});
   const [quizSubmitted, setQuizSubmitted] = useState(false);
@@ -1098,9 +1280,9 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex justify-center selection:bg-teal-500 selection:text-slate-950">
+    <div className="min-h-screen bg-black text-slate-100 flex justify-center selection:bg-teal-500 selection:text-slate-950">
       {/* 手機版窄幅容器 (Mobile-First Container) */}
-      <div className="w-full max-w-md min-h-screen bg-gradient-to-b from-slate-900 via-teal-950/60 to-slate-950 flex flex-col relative shadow-2xl border-x border-slate-800/80">
+      <div className="w-full max-w-md min-h-screen bg-black flex flex-col relative shadow-2xl border-x border-slate-800/80">
         
         {/* 頂部導航與進度條（首頁以外顯示） */}
         {step !== 'home' && (
@@ -1198,34 +1380,23 @@ export default function App() {
 
                 {/* 學習者登入資訊（寫入 Google Sheets 用） */}
                 <div className="bg-slate-900/75 rounded-2xl p-4 border border-slate-800 space-y-3">
-                  <p className="text-xs font-semibold text-teal-300">探索者資料（必填，用於紀錄學習歷程）</p>
+                  <label className="text-xs font-semibold text-teal-300">探索者資料（紀錄學習歷程）</label>
                   <div className="grid grid-cols-2 gap-2.5">
-                    <label htmlFor="player-name" className="flex flex-col gap-1 text-[11px] text-slate-400">
-                      暱稱 / 姓名
-                      <input
-                        id="player-name"
-                        type="text"
-                        required
-                        aria-required="true"
-                        value={playerName}
-                        onChange={(e) => setPlayerName(e.target.value)}
-                        className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-teal-400"
-                      />
-                    </label>
-                    <label htmlFor="player-id" className="flex flex-col gap-1 text-[11px] text-slate-400">
-                      學號 / 組別
-                      <input
-                        id="player-id"
-                        type="text"
-                        required
-                        aria-required="true"
-                        value={playerId}
-                        onChange={(e) => setPlayerId(e.target.value)}
-                        className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-teal-400"
-                      />
-                    </label>
+                    <input
+                      type="text"
+                      value={playerName}
+                      onChange={(e) => setPlayerName(e.target.value)}
+                      placeholder="暱稱 / 姓名"
+                      className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-teal-400"
+                    />
+                    <input
+                      type="text"
+                      value={playerId}
+                      onChange={(e) => setPlayerId(e.target.value)}
+                      placeholder="學號 / 組別 (選填)"
+                      className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-teal-400"
+                    />
                   </div>
-                  <p className="text-[11px] text-slate-400">請填寫兩項資料後，才能開始探索。</p>
                 </div>
 
               </div>
@@ -1233,17 +1404,13 @@ export default function App() {
               {/* 開始探索按鈕 */}
               <div className="pt-4">
                 <button
-                  onClick={() => {
-                    if (!hasCompletePlayerInfo) return;
-                    setStep('clue');
-                  }}
-                  disabled={!hasCompletePlayerInfo}
-                  className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-teal-400 via-emerald-400 to-teal-500 text-slate-950 font-black text-base shadow-lg shadow-teal-500/25 flex items-center justify-center gap-2 active:scale-95 disabled:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none transition"
+                  onClick={() => setStep('clue')}
+                  className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-teal-400 via-emerald-400 to-teal-500 text-slate-950 font-black text-base shadow-lg shadow-teal-500/25 flex items-center justify-center gap-2 active:scale-95 transition"
                 >
                   領取圖文地圖線索 <ChevronRight className="w-5 h-5" />
                 </button>
                 <p className="text-center text-[11px] text-slate-500 mt-2.5">
-                  {libsLoaded ? '● 互動引擎 (p5.js / Chart.js) 已就緒' : '○ 正在載入互動模組...'}
+                  {libsLoaded ? '● 互動引擎 (Three.js / p5.js / Chart.js) 已就緒' : '○ 正在載入互動模組...'}
                 </p>
               </div>
             </div>
@@ -1426,11 +1593,11 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* 知識卡片 2：斑龜 vs 紅耳龜照片比較 */}
+                {/* 知識卡片 2：Three.js 3D 斑龜 vs 紅耳龜互動比較 */}
                 <div className="bg-slate-900/85 p-4 rounded-2xl border border-teal-500/25 space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-bold text-white flex items-center gap-1.5">
-                      <Eye className="w-4 h-4 text-amber-300" /> 知識點 2：龜龜特徵與生態位比較
+                      <Eye className="w-4 h-4 text-amber-300" /> 知識點 2：3D 龜龜特徵與生態位比較
                     </span>
                   </div>
 
@@ -1458,7 +1625,8 @@ export default function App() {
                     </button>
                   </div>
 
-                  <TurtlePhotoViewer species={selectedSpecies} />
+                  {/* Three.js 3D 畫布 */}
+                  <Turtle3DViewer species={selectedSpecies} />
 
                   {/* 特徵說明對照 */}
                   {selectedSpecies === 'native' ? (
@@ -1599,7 +1767,7 @@ export default function App() {
                 </h2>
                 <span className="text-[11px] text-slate-400">目標：撐過 30 秒且水質 ≥ 50%</span>
               </div>
-              <WaterQualityGame onGameComplete={handleGameComplete} p5Ready={libsLoaded} />
+              <WaterQualityGame onGameComplete={handleGameComplete} />
             </div>
           )}
 
